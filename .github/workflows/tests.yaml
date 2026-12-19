@@ -120,12 +120,15 @@ jobs:
       # As in Pyjoyment: the debug mode of asyncio of PYTHONDEVMODE logs a
       # callback of more than 0.1 seconds, which TLS and the applications of the
       # tests take on a busy runner, so the loops log only one of more than 5
-      # seconds, with PYJO_ASYNCIO_SLOW_CALLBACK.
+      # seconds, with PYJO_ASYNCIO_SLOW_CALLBACK. The UTF-8 mode, the default of
+      # Python 3.15, reads the files of Pyjoyment that a test opens without an
+      # encoding, which the code page of Windows cannot decode before it.
       - name: Run the tests of Pyjoyment on the reactor
         working-directory: Pyjoyment
         shell: bash
         env:
           PYJO_REACTOR: Pyjo.Reactor.Winloop
+          PYTHONUTF8: "1"
           PYTHONDEVMODE: "1"
           PYJO_ASYNCIO_SLOW_CALLBACK: "5"
           PYTHONWARNINGS: error::SyntaxWarning,error::DeprecationWarning
