@@ -136,18 +136,19 @@ Pyjo-Reactor-Uvloop, whose workflows and linters it shares, and whose
 
 ## Development
 
-The distribution depends on the release of Pyjoyment on PyPI, with the lowest
-version that has what it uses, which `uv.lock` pins. A change of Pyjoyment that
-is not released yet would be its Git repository in `[tool.uv.sources]` of
+The distribution depends on the release of Pyjoyment on PyPI whose suite CI
+runs on the reactor, which `uv.lock` pins: Renovate raises the lowest version
+of `dependencies` to each new release, as `rangeStrategy` of `.renovaterc.json`
+is `bump`, although the reactor uses nothing newer than Pyjoyment 0.3.0, the
+first whose tests recognize a subclass of `Pyjo.Reactor.Asyncio` and whose
+finalizers are deferred below the frames of the reactor. A change of Pyjoyment
+that is not released yet would be its Git repository in `[tool.uv.sources]` of
 `pyproject.toml`, until its release, and not a path to the checkout next to
 this one: uv applies the sources of a dependency of Git, so whoever installs
 the reactor from Git would get a subdirectory of this repository that does not
 exist. Before a release of the reactor, the source goes and the lowest version
 of `dependencies` becomes the release of Pyjoyment that has the change, as a
-wheel carries no sources of uv and would install the older release. That is
-Pyjoyment 0.3.0 now, the first with the tests that recognize a subclass of
-`Pyjo.Reactor.Asyncio`, pyjoyment/Pyjoyment#510, and the finalizers deferred
-below the frames of the reactor, pyjoyment/Pyjoyment#534.
+wheel carries no sources of uv and would install the older release.
 The tests lay the checkout next to this one over it with `--with-editable`,
 so that they test what is there:
 Winloop is installed on Windows only, `sys_platform == 'win32'` of
