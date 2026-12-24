@@ -106,9 +106,7 @@ import asyncio
 import collections
 import importlib.metadata
 import math
-import os
 import threading
-import weakref
 
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -124,17 +122,20 @@ __version__ = importlib.metadata.version('Pyjo-Reactor-Winloop')
 class Pyjo_Reactor_Winloop(Pyjo.Reactor.Asyncio.object):
     """
     :mod:`Pyjo.Reactor.Winloop` inherits all methods from
-    :mod:`Pyjo.Reactor.Asyncio`.
+    :mod:`Pyjo.Reactor.Asyncio` and implements the following new ones.
     """
 
-    # A loop of its own of Winloop, in the place of the one of asyncio; the rest is what Pyjo.Reactor.Asyncio does with a
-    # loop of its own, which is closed with the reactor, and at the exit of the interpreter after its tasks
-    def _own_loop(self) -> asyncio.AbstractEventLoop:
-        loop = self._own = _new_event_loop()
-        Pyjo.Reactor.Asyncio._OWN.add(loop)  # pyright: ignore[reportPrivateUsage]
-        self._finalizer = weakref.finalize(self, Pyjo.Reactor.Asyncio._close, loop)  # pyright: ignore[reportPrivateUsage]
-        Pyjo.Reactor.Asyncio._register()  # pyright: ignore[reportPrivateUsage]
-        return loop
+    # The rest is what Pyjo.Reactor.Asyncio does with a loop of its own, whose threshold of a slow callback it sets, and
+    # which it closes with the reactor, or at the exit of the interpreter after its tasks
+    def new_loop(self) -> asyncio.AbstractEventLoop:
+        """::
+
+            loop = reactor.new_loop()
+
+        Make a new event loop of Winloop, which the reactor takes for one of its
+        own when it is given none and none is running.
+        """
+        return _Loop()
 
 
 # A socket that loops of Winloop of the process watch, as the workers of Pyjo.Server.Prethread watch the listen sockets
@@ -394,14 +395,6 @@ class _Loop(winloop.Loop):
 
 def _number(fd: Any) -> int:
     return fd if isinstance(fd, int) else int(fd.fileno())
-
-
-# The threshold of a slow callback of PYJO_ASYNCIO_SLOW_CALLBACK, as for a loop of its own of Pyjo.Reactor.Asyncio
-def _new_event_loop() -> asyncio.AbstractEventLoop:
-    loop = _Loop()
-    if duration := os.environ.get('PYJO_ASYNCIO_SLOW_CALLBACK'):
-        loop.slow_callback_duration = float(duration)
-    return loop
 
 
 new = Pyjo_Reactor_Winloop.new
