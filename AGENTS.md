@@ -15,15 +15,12 @@ Pyjo-Reactor-Uvloop, whose workflows and linters it shares, and whose
 
 - It is `Pyjo.Reactor.Uvloop` for Winloop: a subclass of
   `Pyjo.Reactor.Asyncio`, as the loop of Winloop is a loop of asyncio, which
-  overrides `_own_loop`, the loop that the reactor makes for itself: a
-  subclass of `winloop.Loop` in the place of the `asyncio.SelectorEventLoop`
-  that `Pyjo.Reactor.Asyncio` makes on Windows. The rest of what the reactor
-  does with a loop of its own, which `_own_loop` repeats, the set of the loops
-  that are closed at the exit of the interpreter, the finalizer that closes
-  the loop with the reactor and its handler of `atexit`, are private members
-  of `Pyjo.Reactor.Asyncio`, so a change of them in Pyjoyment breaks the
-  reactor: the suite of Pyjoyment, which CI runs on the reactor, is what
-  guards them.
+  overrides `new_loop`, which makes the loop that the reactor takes for its
+  own: a subclass of `winloop.Loop` in the place of the
+  `asyncio.SelectorEventLoop` that `Pyjo.Reactor.Asyncio` makes on Windows.
+  What the reactor does with a loop of its own, as its close with the reactor
+  and at the exit of the interpreter, stays in `Pyjo.Reactor.Asyncio`, whose
+  private members the reactor does not use.
 - What the reactor is for is the servers of Pyjoyment, `daemon` and
   `prethread`, as Windows has no fork for `prefork`, and its blocking user
   agent, where no loop runs and the reactor makes one. libuv of Windows polls

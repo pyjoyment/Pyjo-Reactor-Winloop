@@ -449,6 +449,9 @@ with subtest('next_tick from a signal handler'):
 
 # Not in Mojolicious: the loop of Winloop, which is what the reactor adds to Pyjo.Reactor.Asyncio
 with subtest('Loop of its own of Winloop'):
+    loop = Pyjo.Reactor.Winloop.new().new_loop()
+    ok(isinstance(loop, winloop.Loop), 'new loop of Winloop')
+    loop.close()
     with Pyjo.Reactor.Winloop.new() as reactor:
         loop = reactor.loop
         ok(isinstance(loop, winloop.Loop), 'loop of Winloop')
