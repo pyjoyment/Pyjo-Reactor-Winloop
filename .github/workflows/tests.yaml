@@ -128,12 +128,18 @@ jobs:
         shell: bash
         env:
           PYJO_REACTOR: Pyjo.Reactor.Winloop
+          PYJOYMENT_REF: ${{ needs.pyjoyment.outputs.ref }}
+          PYTHON: ${{ matrix.python }}
           PYTHONUTF8: "1"
           PYTHONDEVMODE: "1"
           PYJO_ASYNCIO_SLOW_CALLBACK: "5"
           PYTHONWARNINGS: error::SyntaxWarning,error::DeprecationWarning
           TEST_ONLINE: "1"
         run: |-
+          # The durations of Pyjoyment 0.7.0 are of time.monotonic, which counts in
+          # steps of 15.6 ms on Windows before Python 3.13, so that a short one is
+          # zero, which these tests fail on
+          if [ "$PYJOYMENT_REF" = 0.7.0 ] && [ "$PYTHON" = 3.12 ]; then rm t/Pyjo/Metrics.py t/Pyjoyment/metrics_lite_app.py; fi
           uv run --project ../Pyjo-Reactor-Winloop --with-editable . python -m Pyjo.Prove -l --color -j 4 --timeout 120 --capture-stderr --stderr-lines 1000 --formatter "junit=$GITHUB_WORKSPACE/junit/pyjoyment.xml" --formatter "markdown=$GITHUB_STEP_SUMMARY" -r t 2>&1 | tee prove.log
           if grep -n 'ResourceWarning:' prove.log; then exit 1; fi
 
