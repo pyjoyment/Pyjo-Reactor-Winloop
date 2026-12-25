@@ -1,0 +1,69 @@
+name: Stress WebSocket
+
+# Temporary, only on this branch, which is not merged: whether the WebSocket
+# test of the guide hangs with the reactor of main or only with one-stop
+
+on:
+  push:
+    branches:
+      - stress-websocket
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    name: stress (${{ matrix.reactor }}, ${{ matrix.shard }})
+
+    strategy:
+      fail-fast: false
+      matrix:
+        reactor:
+          - main
+          - one-stop
+        shard: [1, 2, 3, 4]
+
+    runs-on: windows-2025
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          path: stress
+
+      - name: Checkout the reactor
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.reactor }}
+          path: Pyjo-Reactor-Winloop
+
+      - name: Checkout Pyjoyment
+        uses: actions/checkout@v7
+        with:
+          repository: pyjoyment/Pyjoyment
+          ref: b6753a5427e553dbb0baa34566bf58393dcf23ba
+          path: Pyjoyment
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          allow-prereleases: true
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: 0.14.0
+
+      - name: Stress
+        working-directory: Pyjoyment
+        shell: bash
+        env:
+          PYJO_REACTOR: Pyjo.Reactor.Winloop
+          PYTHONUTF8: "1"
+          PYTHONDEVMODE: "1"
+          PYJO_ASYNCIO_SLOW_CALLBACK: "5"
+        run: |-
+          grep -c _stops ../Pyjo-Reactor-Winloop/Pyjo/Reactor/Winloop.py || true
+          uv run --project ../Pyjo-Reactor-Winloop --with-editable . --python "$(python -c 'import sys; print(sys.executable)')" python ../stress/stress/driver.py 600 6
