@@ -24,6 +24,10 @@ Pyjoyment, `daemon` and `prethread`, and the blocking requests of its user
 agent run on Winloop, with coroutines, tasks and the libraries of asyncio
 along with them.
 
+Winloop has no limit of 512 sockets, which the `select` of Windows has, but
+Pyjoyment supports Windows on a best-effort basis: neither the performance nor
+the stability is guaranteed above 1000 connections at a time.
+
 ## Installation
 
 From [PyPI](https://pypi.org/project/Pyjo-Reactor-Winloop/), with
