@@ -135,6 +135,7 @@ jobs:
           PYJO_ASYNCIO_SLOW_CALLBACK: "5"
           PYTHONWARNINGS: error::SyntaxWarning,error::DeprecationWarning
           TEST_ONLINE: "1"
+          GITHUB_TOKEN: ${{ github.token }}
         run: |-
           # Pyjoyment 0.7.0 and its tests measure times with time.monotonic, which
           # counts in steps of 15.6 ms on Windows before Python 3.13, so that these
