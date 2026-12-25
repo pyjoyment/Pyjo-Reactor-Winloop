@@ -1,0 +1,73 @@
+name: Stress ports
+
+# Temporary, only on this branch, which is not merged: whether the runs of a
+# loop of Winloop use up the ephemeral ports of Windows, and how many of them
+# the suite of Pyjoyment leaves in TIME_WAIT
+
+on:
+  push:
+    branches:
+      - ports-measure
+
+permissions:
+  contents: read
+
+jobs:
+  ports:
+    name: ports (${{ matrix.mode }})
+
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [runs, linger, pairs, suite]
+
+    runs-on: windows-2025
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          path: Pyjo-Reactor-Winloop
+
+      - name: Checkout Pyjoyment
+        uses: actions/checkout@v7
+        with:
+          repository: pyjoyment/Pyjoyment
+          ref: b6753a5427e553dbb0baa34566bf58393dcf23ba
+          path: Pyjoyment
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          allow-prereleases: true
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: 0.14.0
+
+      - name: Measure
+        working-directory: Pyjoyment
+        shell: bash
+        env:
+          MODE: ${{ matrix.mode }}
+          PYJO_REACTOR: Pyjo.Reactor.Winloop
+          PYTHONUTF8: "1"
+          PYTHONDEVMODE: "1"
+          PYJO_ASYNCIO_SLOW_CALLBACK: "5"
+        run: |-
+          netsh int ipv4 show dynamicport tcp
+          uv sync --project ../Pyjo-Reactor-Winloop --python "$(python -c 'import sys; print(sys.executable)')"
+          if [ "$MODE" != suite ]; then
+            uv run --project ../Pyjo-Reactor-Winloop python ../Pyjo-Reactor-Winloop/stress/ports.py "$MODE" 90
+            exit
+          fi
+          uv run --project ../Pyjo-Reactor-Winloop --with-editable . python -m Pyjo.Prove -l -j 4 --timeout 120 -r t > prove.log 2>&1 &
+          pid=$!
+          while kill -0 "$pid" 2>/dev/null; do
+            echo "$SECONDS s, TIME_WAIT $(netstat -an -p tcp | grep -c TIME_WAIT)"
+            sleep 5
+          done
+          tail -n 12 prove.log
