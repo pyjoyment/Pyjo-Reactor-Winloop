@@ -106,6 +106,9 @@ import asyncio
 import collections
 import importlib.metadata
 import math
+import signal
+import socket
+import struct
 import threading
 
 from collections.abc import Callable, Sequence
@@ -159,6 +162,25 @@ _LOCK = threading.Lock()
 _SOCKETS: dict[int, _Socket] = {}
 _shared = 0
 
+# struct linger of Windows, on, with no time to linger
+_RESET = struct.pack('HH', 1, 0)
+
+
+# Winloop connects a pair of sockets of TCP for the wakeup fd of the signals in each run in the main thread, and closes it
+# at its end, which leaves a port in TIME_WAIT for two minutes. Each one_tick is a run, so that a program that waits with
+# it would use up the 16384 ephemeral ports of Windows, and hang in socket.socketpair, which waits for a connection that
+# has failed. The close of a socket that does not linger resets the connection, which leaves no port in TIME_WAIT. The
+# pair is an attribute of Cython, so that only a callback of the run finds it, as the wakeup fd
+def _reset_wakeup() -> None:
+    if (fd := signal.set_wakeup_fd(-1)) == -1:
+        return
+    signal.set_wakeup_fd(fd, warn_on_full_buffer=False)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM, 0, fileno=fd)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, _RESET)
+    finally:
+        sock.detach()
+
 
 class _Loop(winloop.Loop):
     _halt: asyncio.Handle | None = None
@@ -187,9 +209,14 @@ class _Loop(winloop.Loop):
         self._active = True
         if _shared:
             self._claim()
+        reset = None
         try:
+            if threading.current_thread() is threading.main_thread():
+                reset = self.call_soon(_reset_wakeup)
             return super().run_forever()
         finally:
+            if reset is not None:
+                reset.cancel()
             self._halted = self._stops = False
             if (halt := self._halt) is not None:
                 self._halt = None

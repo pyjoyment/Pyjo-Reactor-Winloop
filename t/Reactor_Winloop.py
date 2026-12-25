@@ -625,6 +625,22 @@ with subtest('Second stop in the last iteration of a run'):
             'next run not stopped after a stop before a run',
         )
 
+# Winloop makes a pair of sockets of TCP in each run, whose port would stay in TIME_WAIT
+with subtest('Ports of the runs of the loop'):
+
+    def ports():
+        out = subprocess.run(['netstat', '-an', '-p', 'tcp'], capture_output=True, text=True, check=True).stdout
+        return out.count('TIME_WAIT')
+
+    before = ports()
+    with Pyjo.Reactor.Winloop.new() as reactor:
+        ticks = []
+        for _ in range(1000):
+            reactor.next_tick(lambda reactor: ticks.append(1))
+            reactor.one_tick()
+        is_ok(len(ticks), 1000, 'ticks')
+    cmp_ok(ports() - before, '<', 500, 'no port of each tick in TIME_WAIT')
+
 # called for as long as the error lasts, as with the loop of asyncio, where libuv of Linux calls it once
 with subtest('Writer of a socket whose peer has closed it'):
     a, b = socket.socketpair()
