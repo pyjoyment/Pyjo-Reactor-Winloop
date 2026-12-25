@@ -163,6 +163,7 @@ _shared = 0
 class _Loop(winloop.Loop):
     _halt: asyncio.Handle | None = None
     _halted = False
+    _stops = False
     _active = False
 
     def __init__(self) -> None:
@@ -189,7 +190,7 @@ class _Loop(winloop.Loop):
         try:
             return super().run_forever()
         finally:
-            self._halted = False
+            self._halted = self._stops = False
             if (halt := self._halt) is not None:
                 self._halt = None
                 halt.cancel()
@@ -197,8 +198,14 @@ class _Loop(winloop.Loop):
             if _shared:
                 self._yield()
 
+    # Winloop queues each stop as a callback, where the loop of asyncio only sets a flag, so that a second one, as of a timer
+    # that is due in the last iteration, would be left for the next run and end it at once, as the one in which the reactor
+    # cancels its tasks when it closes, which would raise a RuntimeError; a run takes one stop
     def stop(self) -> None:
-        if self._halt is None and self.is_running():
+        if self._stops:
+            return
+        self._stops = True
+        if self.is_running():
             self._halt = self.call_soon(self._halting)
         super().stop()
 

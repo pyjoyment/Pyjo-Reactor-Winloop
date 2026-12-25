@@ -54,6 +54,10 @@ Pyjo-Reactor-Uvloop, whose workflows and linters it shares, and whose
     socket that is ready is ready in the next run still. A completion that is
     left over after the eight rounds of the processing of the iteration that
     stops runs before the idle handle, which is not halted.
+  - One stop for a run, taken: Winloop queues each stop as a callback, where
+    the loop of asyncio sets a flag, so a second one in the last iteration of
+    a run, as of a timer that is due then, would end the next run at once, as
+    the one in which `close` of the reactor cancels its tasks.
   - The relay of the wakeup fd of the signals, left out: Winloop sets a socket
     of its own as the wakeup fd in `run_forever`, in the main thread, as
     uvloop does, but nothing of Pyjoyment on Windows waits for the wakeup fd
@@ -252,11 +256,10 @@ mise exec -- uv run --group docs --with-editable ../Pyjoyment sphinx-build -W --
 loop of Winloop: a loop of its own, a given loop, a loop that is running, of
 asyncio, a `SelectorEventLoop`, and of Winloop, a coroutine,
 `PYJO_ASYNCIO_SLOW_CALLBACK`, a signal while the loop waits, the finalizer of
-an async generator in the debug mode, a stop in a callback of I/O, the
-writer of a socket whose peer has closed it, a socket that reactors in
-threads watch and a timer that is not due before its time. The subtests of
-Uvloop for the
-fork, the wakeup fd of a program and the blocking mode of a pipe are left out,
+an async generator in the debug mode, a stop in a callback of I/O, a
+second stop in the last iteration of a run, the writer of a socket whose peer
+has closed it, a socket that reactors in threads watch and a timer that is
+not due before its time. The subtests of Uvloop for the fork, the wakeup fd of a program and the blocking mode of a pipe are left out,
 as they do not apply on Windows.
 `t/examples.py` stops the server of `examples/hello_world_winloop.py` with
 Ctrl-Break, `CTRL_BREAK_EVENT` to a group of processes of its own, as
