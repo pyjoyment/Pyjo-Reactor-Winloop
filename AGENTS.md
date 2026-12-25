@@ -58,6 +58,14 @@ Pyjo-Reactor-Uvloop, whose workflows and linters it shares, and whose
     the loop of asyncio sets a flag, so a second one in the last iteration of
     a run, as of a timer that is due then, would end the next run at once, as
     the one in which `close` of the reactor cancels its tasks.
+  - The reset of the socket of the wakeup fd, `_reset_wakeup`: Winloop connects
+    a pair of sockets of TCP in each run in the main thread, and each
+    `one_tick` is a run. A port of the pair would stay in TIME_WAIT for two
+    minutes, so that about 16,000 runs in that time use up the ephemeral ports
+    of Windows, and the next `socket.socketpair` waits for ever in `accept`, as
+    `_fallback_socketpair` of CPython ignores that its non-blocking `connect`
+    fails. A test that hangs there, or whose connections fail in bursts, is out
+    of ports: `netstat -an -p tcp` counts them.
   - The relay of the wakeup fd of the signals, left out: Winloop sets a socket
     of its own as the wakeup fd in `run_forever`, in the main thread, as
     uvloop does, but nothing of Pyjoyment on Windows waits for the wakeup fd
@@ -258,8 +266,8 @@ asyncio, a `SelectorEventLoop`, and of Winloop, a coroutine,
 `PYJO_ASYNCIO_SLOW_CALLBACK`, a signal while the loop waits, the finalizer of
 an async generator in the debug mode, a stop in a callback of I/O, a
 second stop in the last iteration of a run, the writer of a socket whose peer
-has closed it, a socket that reactors in threads watch and a timer that is
-not due before its time. The subtests of Uvloop for the fork, the wakeup fd of a program and the blocking mode of a pipe are left out,
+has closed it, a socket that reactors in threads watch, the ports that the runs of a loop
+leave in TIME_WAIT and a timer that is not due before its time. The subtests of Uvloop for the fork, the wakeup fd of a program and the blocking mode of a pipe are left out,
 as they do not apply on Windows.
 `t/examples.py` stops the server of `examples/hello_world_winloop.py` with
 Ctrl-Break, `CTRL_BREAK_EVENT` to a group of processes of its own, as
